@@ -1,0 +1,5 @@
+# 忽略整个 claude 文件夹
+claude/
+
+# 忽略根目录下的 claude.md
+claude.md
