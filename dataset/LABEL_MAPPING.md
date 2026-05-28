@@ -41,10 +41,27 @@ class ColdSample:
 | 原标签 | → abuse | → discrimination | → porn | → sarcasm |
 |--------|---------|------------------|--------|-----------|
 | label=0 | 0 | 0 | 0 | 0 |
-| label=1, topic 空 | **1** | 0 | 0 | 0 |
-| label=1, topic in {race,region,gender} | 0 | **1** | 0 | 0 |
+| label=1 | **1** | 0 | 0 | 0 |
 | test: fine=1 (攻击个人) | **1** | 0 | 0 | 0 |
 | test: fine=2 (攻击群体) | 0 | **1** | 0 | 0 |
+
+> **变更记录 (2026-05-28)：**
+>
+> 原方案按 topic 拆分——`topic 空 → abuse`、`topic in {race,region,gender} → discrimination`。
+> 实际数据验证后发现 **cold 中所有 label=1 的样本 topic 均为 race/region/gender，topic 为空的 label=1 不存在**。
+> 这意味着原方案的 abuse 分支永远走不到，cold 的所有 label=1 都被塞进了 discrimination。
+>
+> 同时发现 cold 标注存在两个方向的噪声：
+> - **假阴性**：明显仇恨言论被标为 label=0（如 index 86，含 "东百" "马来" 等蔑称）
+> - **假阳性**：理性讨论被标为 label=1（如 index 85，关于性侵案的正常观点陈述）
+>
+> 另外 cold 的 `topic` 字段只表示**讨论话题**，不区分攻击类型：
+> `label=1 + topic=gender` 可能是人身攻击（辱骂女性），也可能是歧视言论（贬低女性地位）。
+> 强行用 topic 区分 abuse/discrimination 不可靠。
+>
+> **修正：cold label=1 统一 → abuse=1。discrimination 由 toxicn、sccd、zhatebench、fchs 提供。**
+>
+> cold 数据集的本质：`topic` 只标记讨论命题（黑人→race、河南→region、女人→gender），不区分攻击目标是对个人还是对群体。数据集本身无法区分 abuse 和 discrimination，只能作为"是否具有攻击性"的二分类使用。
 
 ---
 
@@ -231,11 +248,8 @@ porn 和 sarcasm 正例偏少，训练时可能需要调高这两个维度的 lo
 def map_cold_labels(row):
     abuse = discrimination = porn = sarcasm = 0
     if row["label"] == 1:
-        if row["topic"] in ("race", "region", "gender"):
-            discrimination = 1
-        else:
-            abuse = 1
-    # test 集细粒度
+        abuse = 1  # 统一当攻击性语言，不强行拆 discrimination
+    # test 集细粒度标签例外（标注质量更高，可以拆分）
     if row.get("fine-grained-label") == 1:
         abuse = 1; discrimination = 0
     if row.get("fine-grained-label") == 2:

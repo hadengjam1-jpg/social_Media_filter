@@ -36,6 +36,7 @@ def clean_text(text: Optional[str]) -> str:
     text = re.sub(r'#\S+', '', text)
 
     # ④ HTML 实体解码
+    #这里解码的原因是网页里有些符号不能直接写，会被转成奇怪的编码，比如：空格 → &nbsp;小于号 <
     text = text.replace('&nbsp;', ' ').replace('&lt;', '<').replace('&gt;', '>')
     text = text.replace('&amp;', '&').replace('&quot;', '"').replace('&apos;', "'")
 
@@ -49,7 +50,7 @@ def clean_text(text: Optional[str]) -> str:
 
     return text
 
-
+    #过滤掉长度不大于3的回复
 def filter_length(text: str, min_len: int = 3) -> bool:
     """长度过滤：>= min_len 保留"""
     return len(text) >= min_len
@@ -124,6 +125,7 @@ def process_sccd(csv_path: str) -> pd.DataFrame:
     print(f"[1/5] 加载: {len(df)} 条")
 
     # 清洗文本
+    #apply等于循环调用前面的数组里的值到后面的函数里运行，最后返回数组
     df["text"] = df["comment_content"].apply(clean_text)
     df = df[df["text"] != ""]
     print(f"[2/5] 清洗: {len(df)} 条 (移除空文本)")
@@ -158,9 +160,11 @@ def process_sccd(csv_path: str) -> pd.DataFrame:
 # ============================================================
 
 if __name__ == "__main__":
-    import sys
-
-    path = sys.argv[1] if len(sys.argv) > 1 else "dataset/comment/sccd/comments.csv"
+    import sys, os
+    # 默认路径：脚本所在目录下的 comments.csv
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    default_path = os.path.join(script_dir, "comments.csv")
+    path = sys.argv[1] if len(sys.argv) > 1 else default_path
     df = process_sccd(path)
     df.to_csv("unified_sccd.csv", index=False, encoding="utf-8-sig")
     print(f"\n已保存 unified_sccd.csv ({len(df)} 条)")
