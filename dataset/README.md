@@ -1,6 +1,17 @@
 # 数据集清单
 
-本目录包含 6 个中文社交媒体有害内容数据集，按文件夹组织。
+本目录包含 8 个中文社交媒体有害内容数据集，按粒度分两级：
+
+```
+dataset/
+├── comment/   ← 6 个评论级数据集（短文本，10~50字）
+├── article/   ← 2 个文章级数据集（长文本，数百字~数千字）
+└── README.md
+```
+
+---
+
+## 评论级数据集（comment/）
 
 ---
 
@@ -36,7 +47,7 @@
 
 ```python
 import pandas as pd
-df = pd.read_csv("dataset/cold/train.csv", encoding="utf-8-sig")
+df = pd.read_csv("dataset/comment/cold/train.csv", encoding="utf-8-sig")
 # df.columns = ['idx', 'split', 'topic', 'label', 'TEXT']
 ```
 
@@ -71,7 +82,7 @@ df = pd.read_csv("dataset/cold/train.csv", encoding="utf-8-sig")
 
 ```python
 import json
-with open("dataset/fchs/train.json", encoding="utf-8") as f:
+with open("dataset/comment/fchs/train.json", encoding="utf-8") as f:
     data = json.load(f)
 # data[0] = {"id": ..., "content": ..., "output": ...}
 ```
@@ -126,8 +137,8 @@ with open("dataset/fchs/train.json", encoding="utf-8") as f:
 
 ```python
 import pandas as pd
-posts = pd.read_csv("dataset/sccd/posts.csv")
-comments = pd.read_csv("dataset/sccd/comments.csv")
+posts = pd.read_csv("dataset/comment/sccd/posts.csv")
+comments = pd.read_csv("dataset/comment/sccd/comments.csv")
 # 合并会话：comments.merge(posts, on="post_id")
 ```
 
@@ -175,14 +186,14 @@ comments = pd.read_csv("dataset/sccd/comments.csv")
 
 ```python
 import pandas as pd
-df = pd.read_csv("dataset/toxicn/ToxiCN_1.0.csv", encoding="utf-8-sig")
+df = pd.read_csv("dataset/comment/toxicn/ToxiCN_1.0.csv", encoding="utf-8-sig")
 
 # 过滤仇恨言论
 hate = df[df["toxic_type"] == 2]
 
 # 读取词典
 import json
-with open("dataset/toxicn/lexicon/region.json", encoding="utf-8") as f:
+with open("dataset/comment/toxicn/lexicon/region.json", encoding="utf-8") as f:
     region_words = json.load(f)
 ```
 
@@ -221,13 +232,13 @@ import glob
 
 # 加载全部
 dfs = []
-for f in glob.glob("dataset/zhatebench/**/*.csv", recursive=True):
+for f in glob.glob("dataset/comment/zhatebench/**/*.csv", recursive=True):
     dfs.append(pd.read_csv(f, encoding="utf-8-sig"))
 all_data = pd.concat(dfs, ignore_index=True)
 
 # 按维度分别加载
-abuse = pd.read_csv("dataset/zhatebench/AbuseSet/AbuseSet.csv", encoding="utf-8-sig")
-sex = pd.read_csv("dataset/zhatebench/SexHarmset/SexHarmSet.csv", encoding="utf-8-sig")
+abuse = pd.read_csv("dataset/comment/zhatebench/AbuseSet/AbuseSet.csv", encoding="utf-8-sig")
+sex = pd.read_csv("dataset/comment/zhatebench/SexHarmset/SexHarmSet.csv", encoding="utf-8-sig")
 ```
 
 ---
@@ -250,8 +261,104 @@ Excel (`.xlsx`)，包含多平台（知乎/B站/微博）的评论数据，用�
 
 ```python
 import pandas as pd
-df = pd.read_excel("dataset/zhihu_irony/知乎单条.xlsx")
+df = pd.read_excel("dataset/comment/zhihu_irony/知乎单条.xlsx")
 ```
+
+---
+
+## 文章级数据集（article/）
+
+---
+
+## 7. chasm/ — CHASM 小红书隐蔽广告检测
+
+**来源：** NeurIPS 2025 | 4,992 条帖子 | 平台：小红书 (RedNote)
+
+### 文件
+
+| 文件 | 说明 |
+|------|------|
+| `train_part_1.parquet` ~ `train_part_4.parquet` | 训练集 (3,493 帖, ~4GB) |
+| `validation.parquet` | 验证集 (499 帖, ~567MB) |
+| `test.parquet` | 测试集 (1,000 帖, ~1GB) |
+| `example.parquet` | 示例子集 (60 帖, 27MB) |
+| `train/` `test/` `val/` | WebDataset tar 包（含 jpg 图片 + json 元数据） |
+
+### 数据分布
+
+| 切分 | 帖子 | 广告 | 非广告 | 图片数 |
+|------|------|------|--------|--------|
+| Train | 3,493 | 426 | 3,067 | 18,543 |
+| Validation | 499 | 57 | 442 | 2,678 |
+| Test | 1,000 | 130 | 870 | 5,103 |
+| **Total** | **4,992** | **613** | **4,379** | **26,324** |
+
+### Parquet 字段
+
+| 列 | 类型 | 说明 |
+|----|------|------|
+| id | str | 帖子唯一 ID |
+| title | str | 帖子标题 |
+| description | str | 帖子正文 |
+| date | str | 发布日期 (MM-DD) |
+| comments | list[str] | 评论列表 |
+| images | list[str] | base64 编码图片 |
+| image_count | int | 图片数量（平均 5.27 张/帖） |
+| label | int | 0=非广告, 1=隐蔽广告 |
+| split | str | train/validation/test |
+
+### 特点
+
+- **多模态**：文字 + 图片，纯文本 F1 约 60%，图文联合 F1 约 75.6%
+- **正例少**：仅 613 条广告（12.3%），样本不均衡
+- **粒度**：帖子级，非评论级
+
+### 加载示例
+
+```python
+import pandas as pd
+df = pd.read_parquet("dataset/chasm/example.parquet")
+# WebDataset 格式（含图片）
+from datasets import load_dataset
+ds = load_dataset("dataset/chasm", split="train")
+```
+
+### 在你的项目中的用途
+
+文章级软文广告检测（独立模型，不参与评论有害分类训练）。
+
+---
+
+## 8. zhihu_ads/ — ZHIHU-16K 知乎软文检测
+
+**来源：** ACM TALLIP 2026, 西安交通大学 | 16,381 篇文章 | 平台：知乎
+
+### 文件
+
+| 文件 | 说明 |
+|------|------|
+| `ZHIHU_test0/` | 测试集（75 条，txt 文件） |
+| `robu_test.zip` | 鲁棒性测试集 |
+| `dataset_information.xlsx` | 数据集统计信息 |
+| `README.md` | 原始说明（含 Google Drive 下载链接） |
+
+### 数据分布（完整数据集，需额外下载）
+
+| 切分 | 文章 | 软文 | 正常 |
+|------|------|------|------|
+| 全部（13 个话题） | 16,381 | 2,526 | 13,855 |
+
+⚠️ **注意：本地只有 75 条测试样本（ZHIHU_test0）。完整 16K 数据需从 Google Drive 下载（链接见 README.md）。**
+
+### 格式
+
+- `ZHIHU_test0/label1/*.txt`：软文（advertorial），单文件一条
+- `ZHIHU_test0/label0/*.txt`：正常文章（当前未下载）
+- 完整数据集含图结构（edge/feature/）和用户特征
+
+### 在你的项目中的用途
+
+与 chasm 协同，训文章级软文检测模型（需先下载完整数据）。
 
 ---
 
@@ -264,4 +371,5 @@ df = pd.read_excel("dataset/zhihu_irony/知乎单条.xlsx")
 | 涉黄低俗 | zhatebench (SexHarmSet) | 模型 |
 | 阴阳怪气/反讽 | sccd (sarcasm=Yes, ~1,326条) + toxicn (expression=2) + zhihu_irony | 模型 |
 | 无意义刷屏 | — | 规则 |
-| 广告推广 | — | 规则 |
+| 广告推广（评论） | — | 规则 |
+| 软文广告（文章） | chasm + zhihu_ads | 模型（独立训练，长文本） |
