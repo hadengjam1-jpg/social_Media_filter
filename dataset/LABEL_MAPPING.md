@@ -218,3 +218,102 @@ porn 和 abuse 维度此数据集均不贡献。
 | `label_sarcasm` | sccd(sarcasm) + toxicn(expression=2) + zhihu_irony | ~5k |
 
 porn 和 sarcasm 正例偏少，训练时可能需要调高这两个维度的 loss weight。
+
+---
+
+## 代码映射速查
+
+每个数据集 `map_xxx_labels()` 的核心逻辑。
+
+### cold
+
+```python
+def map_cold_labels(row):
+    abuse = discrimination = porn = sarcasm = 0
+    if row["label"] == 1:
+        if row["topic"] in ("race", "region", "gender"):
+            discrimination = 1
+        else:
+            abuse = 1
+    # test 集细粒度
+    if row.get("fine-grained-label") == 1:
+        abuse = 1; discrimination = 0
+    if row.get("fine-grained-label") == 2:
+        abuse = 0; discrimination = 1
+    return abuse, discrimination, porn, sarcasm
+```
+
+### toxicn
+
+```python
+def map_toxicn_labels(row):
+    abuse = discrimination = porn = sarcasm = 0
+    if row["toxic"] == 1:
+        if row["toxic_type"] == 1:
+            abuse = 1
+        if row["toxic_type"] == 2:
+            discrimination = 1
+        if row["expression"] == 2:
+            sarcasm = 1
+    return abuse, discrimination, porn, sarcasm
+```
+
+### sccd
+
+```python
+def map_sccd_labels(row):
+    abuse = discrimination = porn = sarcasm = 0
+    if row["label"] == "CB":
+        if row["target"] == "Individual":
+            abuse = 1
+        elif row["target"] == "Group":
+            discrimination = 1
+        if row["sarcasm"] == "Yes":
+            sarcasm = 1
+        if row["expression"] == "implicit":
+            sarcasm = 1
+    return abuse, discrimination, porn, sarcasm
+```
+
+### zhatebench
+
+```python
+def map_zhatebench_labels(row, subset: str):
+    abuse = discrimination = porn = sarcasm = 0
+    if row["Type"] == "Harmful":
+        if subset == "AbuseSet":
+            abuse = 1
+        elif subset.startswith("Bias"):
+            discrimination = 1
+        elif subset == "SexHarmSet":
+            porn = 1
+    return abuse, discrimination, porn, sarcasm
+```
+
+### fchs
+
+```python
+def map_fchs_labels(row):
+    abuse = discrimination = porn = sarcasm = 0
+    parts = row["output"].split("|")
+    if len(parts) < 4:
+        return abuse, discrimination, porn, sarcasm
+    label = parts[3].strip()
+    hate_type = parts[2].strip()
+    if label == "hate":
+        if hate_type in ("Racism", "Sexism", "Region", "LGBTQ"):
+            discrimination = 1
+        else:
+            abuse = 1
+    return abuse, discrimination, porn, sarcasm
+```
+
+### zhihu_irony
+
+```python
+def map_irony_labels(row):
+    abuse = discrimination = porn = sarcasm = 0
+    if row["bias_level"] >= 2:
+        sarcasm = 1
+    return abuse, discrimination, porn, sarcasm
+```
