@@ -224,6 +224,5 @@ def train():
     eval_result = trainer.evaluate()
     print(f"最终评估: {json.dumps(eval_result, indent=2)}")
 
-
 if __name__ == "__main__":
     train()
