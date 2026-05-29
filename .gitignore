@@ -1,5 +1,15 @@
-# 忽略整个 claude 文件夹
-claude/
+# 忽略项目配置目录
+.claude/
 
 # 忽略根目录下的 claude.md
 claude.md
+
+# 训练中间文件（checkpoint 等）
+outputs/checkpoint-*/
+
+# 预训练模型缓存（自动下载，不需要上传）
+hf_cache/
+
+# 临时文件
+*.tmp
+_temp*
