@@ -24,7 +24,7 @@ _mm.check_torch_load_is_safe = lambda: None
 # 配置
 # ============================================================
 
-DATA_FILE = "dataset/train_data.csv"
+DATA_FILE = "dataset/train_data.xlsx" if os.path.exists("dataset/train_data.xlsx") else "dataset/train_data.csv"
 OUTPUT_DIR = "outputs"
 
 LABEL_COLS = ["label_attack", "label_region", "label_race", "label_gender", "label_sarcasm"]
@@ -131,7 +131,10 @@ def compute_metrics(eval_pred):
 
 def train():
     # 加载数据
-    df = pd.read_csv(DATA_FILE)
+    if DATA_FILE.endswith(".xlsx"):
+        df = pd.read_excel(DATA_FILE)
+    else:
+        df = pd.read_csv(DATA_FILE)
     print(f"训练数据: {len(df)} 条")
     for col in LABEL_COLS:
         cnt = int(df[col].sum())
