@@ -377,4 +377,22 @@ document.addEventListener("keydown", (e) => {
     processed = new WeakSet();
     scanAndProcess();
   }
+  if (e.altKey && e.shiftKey && e.key === "X") {
+    e.preventDefault();
+    dumpComments();
+  }
 });
+
+// ============================================================
+// 收集模式：导出所有评论到控制台，复制粘贴到 Excel 即可
+// ============================================================
+function dumpComments() {
+  let all = [];
+  try { all = extractComments(); } catch (e) { return; }
+  console.log(`========== 导出 ${all.length} 条评论 (Ctrl+A 全选 → 复制 → 粘贴到 Excel) ==========`);
+  all.forEach((el, i) => {
+    const t = el.textContent.trim().replace(/\t/g, " ").replace(/\n/g, " ");
+    console.log(`${t}\t0\t0\t0\t0\t0`);
+  });
+  console.log(`========== 共 ${all.length} 条 ==========`);
+}
