@@ -1,0 +1,24 @@
+# ============================================================
+# 社交媒体言论过滤
+# Python 3.10+
+# pip install -r requirements.txt
+# ============================================================
+
+# --- 深度学习 ---
+torch>=2.0.0
+transformers>=4.30.0
+
+# --- 数据处理 ---
+pandas>=1.5.0
+numpy>=1.24.0
+openpyxl>=3.1.0          # Excel 读写
+scikit-learn>=1.2.0
+
+# --- 推理服务 ---
+fastapi>=0.100.0
+uvicorn>=0.22.0
+pydantic>=2.0.0
+
+# --- 浏览器插件（开发用）---
+# Edge/Chrome 扩展，edge 直接用，chrome 需改 manifest
+# 无需额外 Python 包

@@ -13,3 +13,20 @@ hf_cache/
 # 临时文件
 *.tmp
 _temp*
+
+# PyCharm 配置文件
+.idea/
+
+# 输出/结果文件
+outputs/
+
+# 图片/素材
+social_media_photo/
+
+# Python 常见忽略项
+__pycache__/
+*.pyc
+*.pyo
+*.log
+.env
+.venv/
