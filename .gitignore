@@ -13,3 +13,4 @@ hf_cache/
 # 临时文件
 *.tmp
 _temp*
+.idea
