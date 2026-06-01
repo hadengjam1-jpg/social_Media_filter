@@ -12,7 +12,7 @@ from transformers import (
     Trainer,
     EarlyStoppingCallback,
 )
-from sklearn.metrics import accuracy_score, precision_recall_fscore_support
+from sklearn.metrics import accuracy_score, precision_recall_fscore_support, classification_report
 
 os.environ["DISABLE_SAFETENSORS_CONVERSION"] = "true"
 
@@ -111,16 +111,22 @@ def compute_metrics(eval_pred):
     labels_bin = (labels > 0.5).astype(int)
 
     results = {}
-    all_f1 = []
+    all_prec, all_rec, all_f1 = [], [], []
     for i, name in enumerate(LABEL_COLS):
         prec, rec, f1, _ = precision_recall_fscore_support(
             labels_bin[:, i], preds[:, i], average="binary", zero_division=0
         )
         acc = accuracy_score(labels_bin[:, i], preds[:, i])
-        results[f"{name}_acc"] = acc
+        results[f"{name}_precision"] = prec
+        results[f"{name}_recall"] = rec
         results[f"{name}_f1"] = f1
+        results[f"{name}_acc"] = acc
+        all_prec.append(prec)
+        all_rec.append(rec)
         all_f1.append(f1)
 
+    results["macro_precision"] = np.mean(all_prec)
+    results["macro_recall"] = np.mean(all_rec)
     results["macro_f1"] = np.mean(all_f1)
     return results
 
@@ -226,6 +232,15 @@ def train():
     # 打印最终评估
     eval_result = trainer.evaluate()
     print(f"最终评估: {json.dumps(eval_result, indent=2)}")
+
+    # 详细分类报告
+    preds = trainer.predict(eval_dataset)
+    y_true = (preds.label_ids > 0.5).astype(int)
+    y_pred = (torch.sigmoid(torch.tensor(preds.predictions)).numpy() > 0.5).astype(int)
+    print("\n========== 分类报告 ==========")
+    for i, name in enumerate(LABEL_COLS):
+        print(f"\n--- {name} ---")
+        print(classification_report(y_true[:, i], y_pred[:, i], target_names=["正常", "有害"], zero_division=0))
 
 if __name__ == "__main__":
     train()
