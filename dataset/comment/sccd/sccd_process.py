@@ -50,10 +50,6 @@ def clean_text(text: Optional[str]) -> str:
 
     return text
 
-    #过滤掉长度不大于3的回复
-def filter_length(text: str, min_len: int = 3) -> bool:
-    """长度过滤：>= min_len 保留"""
-    return len(text) >= min_len
 
 
 # ============================================================
@@ -135,8 +131,7 @@ def process_sccd(csv_path: str) -> pd.DataFrame:
     print(f"[3/5] 去重: {len(df)} 条")
 
     # 长度过滤
-    df = df[df["text"].apply(filter_length)]
-    print(f"[4/5] 长度过滤(>=3字): {len(df)} 条")
+    print(f"[4/5] 文本清洗完成: {len(df)} 条")
 
     # 标签映射
     labels = df.apply(map_sccd_labels, axis=1, result_type="expand")

@@ -45,10 +45,6 @@ def clean_text(text: Optional[str]) -> str:
     return text
 
 
-def filter_length(text: str, min_len: int = 3) -> bool:
-    return len(text) >= min_len
-
-
 # ============================================================
 # 标签映射
 # ============================================================
@@ -147,8 +143,7 @@ def process_zhatebench(data_dir: str = "dataset/comment/zhatebench") -> pd.DataF
     result = result.drop_duplicates(subset="text")
     print(f"[去重] {len(result)} 条")
 
-    result = result[result["text"].apply(filter_length)]
-    print(f"[长度过滤 >=3字] {len(result)} 条")
+    print(f"[文本清洗完成] {len(result)} 条")
 
     print(f"\n标签分布:")
     for col in ["label_abuse", "label_discrimination", "label_porn", "label_sarcasm"]:

@@ -44,10 +44,6 @@ def clean_text(text: Optional[str]) -> str:
     return text
 
 
-def filter_length(text: str, min_len: int = 3) -> bool:
-    return len(text) >= min_len
-
-
 # ============================================================
 # 标签映射
 # ============================================================
@@ -141,7 +137,7 @@ def process_fchs(data_dir: str = "dataset/comment/fchs") -> dict[str, pd.DataFra
         for item in train_data:
             mapped = map_fchs_labels(item)
             text = clean_text(mapped["text"])
-            if not text or not filter_length(text):
+            if not text:
                 continue
             train_rows.append({
                 "text": text,
@@ -166,7 +162,7 @@ def process_fchs(data_dir: str = "dataset/comment/fchs") -> dict[str, pd.DataFra
 
         for item in test_data:
             text = clean_text(item.get("content", ""))
-            if not text or not filter_length(text):
+            if not text:
                 continue
             test_rows.append({
                 "text": text,

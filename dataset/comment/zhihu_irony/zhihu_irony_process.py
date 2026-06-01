@@ -25,9 +25,6 @@ def clean_text(text: Optional[str]) -> str:
     text = re.sub(r'\s+', ' ', text).strip()
     return text
 
-def filter_length(text: str, min_len: int = 3) -> bool:
-    return len(text) >= min_len
-
 LABELS = ["label_attack", "label_region", "label_race", "label_gender", "label_sarcasm"]
 MASKS = ["mask_attack", "mask_region", "mask_race", "mask_gender", "mask_sarcasm"]
 
@@ -68,8 +65,7 @@ def process_irony(data_dir: str = "dataset/comment/zhihu_irony") -> pd.DataFrame
     df = df[df["text"] != ""]
     labels = df.apply(map_irony_labels, axis=1, result_type="expand")
     df = pd.concat([df["text"].reset_index(drop=True), labels.reset_index(drop=True)], axis=1)
-    df = df[df["text"].apply(filter_length)]
-    print(f"[清洗+过滤] {len(df)} 条")
+    print(f"[清洗] {len(df)} 条")
     df = df.drop_duplicates(subset="text")
     print(f"[去重] {len(df)} 条")
 
