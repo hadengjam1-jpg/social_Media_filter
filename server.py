@@ -40,7 +40,14 @@ _mm.check_torch_load_is_safe = lambda: None
 MODEL_DIR = "outputs/final"
 BATCH_SIZE = 64
 MAX_LEN = 128
-THRESHOLD = 0.5
+
+# 加载各维度最佳阈值（训练时由阈值扫描写入 label_config.json）
+with open(os.path.join(MODEL_DIR, "label_config.json")) as f:
+    _config = json.load(f)
+THRESHOLDS = _config.get("thresholds", {})
+# 按标签名提取阈值，没有则默认 0.5
+LABEL_NAMES = [l.replace("label_", "") for l in _config["labels"]]
+_THR = [THRESHOLDS.get(l, 0.5) for l in _config["labels"]]
 
 app = FastAPI(title="言论过滤服务")
 app.add_middleware(
@@ -57,10 +64,25 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model.to(device)
 model.eval()
 
-with open(os.path.join(MODEL_DIR, "label_config.json")) as f:
-    LABELS = json.load(f)["labels"]
+LABELS = _config["labels"]
 
 print(f"模型已加载, device={device}, labels={LABELS}")
+print(f"各维度阈值: {_THR}")
+
+# ── 构建 config 响应 ──────────────────────────────────
+# 把阈值列表转成 { dim_name: threshold } 格式
+DIM_NAMES = [l.replace("label_", "") for l in LABELS]
+CONFIG_RESPONSE = {
+    "labels": LABELS,
+    "thresholds": dict(zip(DIM_NAMES, _THR)),
+}
+
+
+@app.get("/config")
+def get_config():
+    """返回模型配置（标签、各维度最佳阈值）"""
+    return CONFIG_RESPONSE
+
 
 # ── 反馈收集 ────────────────────────────────────────────
 FEEDBACK_DIR = os.path.join(os.path.dirname(__file__), "feedback")
@@ -126,8 +148,9 @@ def predict(req: PredictRequest):
             result = {"text": text}
             for k, label in enumerate(LABELS):
                 name = label.replace("label_", "")
+                thr = _THR[k] if k < len(_THR) else 0.5
                 result[name] = round(float(probs[j][k]), 4)
-                result[name + "_toxic"] = bool(probs[j][k] > THRESHOLD)
+                result[name + "_toxic"] = bool(probs[j][k] > thr)
             all_preds.append(result)
 
     return {"results": all_preds}

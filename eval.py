@@ -146,6 +146,47 @@ def main():
     print(f"{'macro avg':<12} {'--':>8} {np.mean(all_prec):>8.4f} {np.mean(all_rec):>8.4f} {np.mean(all_f1):>8.4f} {'--':>8}")
 
     # ============================================================
+    # 阈值扫描 0.10~0.90，寻找各维度最佳 F1
+    # ============================================================
+    print("\n========== 阈值扫描（寻找各维度最佳 F1）==========")
+    best_thresholds = {}
+    for i, name in enumerate(LABEL_COLS):
+        best_f1 = 0
+        best_th = 0.5
+        for th in np.arange(0.10, 0.95, 0.05):
+            y_pred = (probs[:, i] > th).astype(int)
+            _, _, f1, _ = precision_recall_fscore_support(
+                labels_bin[:, i], y_pred, average="binary", zero_division=0
+            )
+            if f1 > best_f1:
+                best_f1 = f1
+                best_th = round(th, 2)
+        best_thresholds[name] = best_th
+        print(f"  {name}: best_threshold={best_th:.2f}, best_f1={best_f1:.4f}")
+
+    # 保存到 label_config.json
+    config_path = os.path.join(MODEL_DIR, "label_config.json")
+    if os.path.exists(config_path):
+        with open(config_path, encoding="utf-8") as f:
+            config = json.load(f)
+    else:
+        config = {"labels": LABEL_COLS}
+    config["thresholds"] = best_thresholds
+    with open(config_path, "w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+    print(f"  已保存最佳阈值到: {config_path}")
+
+    # ============================================================
+    # 用最佳阈值重打分类报告
+    # ============================================================
+    print(f"\n========== 分类报告（最佳阈值）==========")
+    for i, name in enumerate(LABEL_COLS):
+        th = best_thresholds[name]
+        y_pred = (probs[:, i] > th).astype(int)
+        print(f"\n--- {name} (threshold={th:.2f}) ---")
+        print(classification_report(labels_bin[:, i], y_pred, target_names=["正常", "有害"], zero_division=0))
+
+    # ============================================================
     # 全量数据上的标签分布（含 mask 过滤）
     # ============================================================
     print("\n========== 全量数据标签分布（仅 mask=1）==========")
