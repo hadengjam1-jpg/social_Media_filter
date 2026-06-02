@@ -177,7 +177,7 @@ def train():
         problem_type="multi_label_classification",
         ignore_mismatched_sizes=True,
     )
-
+    model.to('cuda')  # 显式移到 GPU
     train_dataset = ToxicDataset(train_df, tokenizer)
     eval_dataset = ToxicDataset(eval_df, tokenizer)
 
@@ -185,6 +185,7 @@ def train():
     print(f"CUDA 可用: {torch.cuda.is_available()}")
     if torch.cuda.is_available():
         print(f"GPU 名称: {torch.cuda.get_device_name(0)}")
+
 
     # 训练参数
     args = TrainingArguments(
@@ -201,7 +202,7 @@ def train():
         metric_for_best_model="macro_f1",
         greater_is_better=True,
         save_total_limit=2,
-        fp16=False,
+        fp16=True,
         dataloader_num_workers=0,
         remove_unused_columns=False,
         report_to="none",
@@ -216,7 +217,6 @@ def train():
         compute_metrics=compute_metrics,
         callbacks=[EarlyStoppingCallback(early_stopping_patience=2)],
     )
-
     # 训练
     trainer.train()
 
