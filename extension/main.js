@@ -47,6 +47,7 @@ console.log(`[言论过滤] 当前平台: ${adapter.name()}`);
 
 let processed = new WeakSet();
 const approved = new WeakSet();
+initBlurRemoval(approved);
 let predicting = false;
 
 // 当前页面统计（供 popup 查询）
@@ -155,6 +156,7 @@ async function scanAndProcess() {
 // 首屏
 setTimeout(() => scanAndProcess(), 600);
 setTimeout(() => scanAndProcess(), 2000);
+setTimeout(() => scanAndProcess(), 5000); // 评论区延迟加载的平台（小红书等）
 
 // DOM 变化（增量处理：只关注新增节点，过滤纯属性变化）
 const mo = new MutationObserver((mutations) => {
@@ -164,6 +166,32 @@ const mo = new MutationObserver((mutations) => {
   mo._t = setTimeout(() => scanAndProcess(), 500);
 });
 mo.observe(document.body, adapter.observerConfig());
+
+// 适配器自定义重试事件（B站等需要延迟等待 shadow DOM 渲染的平台）
+window.addEventListener("_bilibili_retry", () => {
+  console.log(`[言论过滤] 适配器请求重扫`);
+  if (mo._t) clearTimeout(mo._t);
+  mo._t = setTimeout(() => scanAndProcess(), 100);
+});
+
+// 滚动触发（懒加载评论区：B站/小红书等）
+let lastScrollCheck = 0;
+window.addEventListener("scroll", () => {
+  const now = Date.now();
+  if (now - lastScrollCheck < 1000) return; // 1 秒节流
+  lastScrollCheck = now;
+
+  // 当用户滚动到页面 30% 以下（评论区通常在底部）
+  const scrollRatio = window.scrollY / (document.documentElement.scrollHeight - window.innerHeight);
+  if (scrollRatio < 0.3) return;
+
+  // 让适配器决定是否需要重扫
+  if (adapter.shouldRescan()) {
+    console.log(`[言论过滤] 滚动触发重扫`);
+    if (mo._t) clearTimeout(mo._t);
+    mo._t = setTimeout(() => scanAndProcess(), 100);
+  }
+}, { passive: true });
 
 // 评论区展开点击
 let lastCommentClick = 0;

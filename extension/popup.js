@@ -12,8 +12,6 @@ const PLATFORM_NAMES = {
   "xiaohongshu.com": "小红书",
   "tieba.baidu.com": "百度贴吧",
   "bilibili.com": "哔哩哔哩",
-  "kuaishou.com": "快手",
-  "douyin.com": "抖音",
 };
 
 const defaults = { attack:true, region:true, race:true, gender:true, sarcasm:false, threshold:0.5 };

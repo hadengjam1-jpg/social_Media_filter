@@ -17,26 +17,50 @@ const DIM_NAMES = {
 };
 
 // ============================================================
-// CSS 样式表注入（取代内联 style，更高效）
+// CSS 样式表注入
+//
+// 注意：Shadow DOM 会隔离 CSS，注入到 document.head 的样式
+// 无法影响 Shadow DOM 内部的元素。因此需要两路注入：
+//   - document.head（常规元素 / 非 Shadow DOM 平台）
+//   - shadowRoot（按需，当元素在 Shadow DOM 内部时）
 // ============================================================
 
 let _styleInjected = false;
+const _shadowRootsInjected = new WeakSet();
 
+const BLUR_CSS = `
+  .${BLUR_CLASS} {
+    filter: blur(6px) !important;
+    cursor: pointer !important;
+    transition: filter 0.2s ease;
+  }
+  .${BLUR_CLASS}:hover {
+    filter: blur(4px) !important;
+  }
+`;
+
+function _createBlurStyleEl() {
+  const style = document.createElement("style");
+  style.textContent = BLUR_CSS;
+  return style;
+}
+
+/** 注入到 document.head（Light DOM 元素用） */
 function injectBlurStylesheet() {
   if (_styleInjected) return;
   _styleInjected = true;
-  const style = document.createElement("style");
-  style.textContent = `
-    .${BLUR_CLASS} {
-      filter: blur(6px) !important;
-      cursor: pointer !important;
-      transition: filter 0.2s ease;
-    }
-    .${BLUR_CLASS}:hover {
-      filter: blur(4px) !important;
-    }
-  `;
-  document.head.appendChild(style);
+  document.head.appendChild(_createBlurStyleEl());
+}
+
+/**
+ * 注入到指定的 Shadow Root
+ * 针对 B站等使用 Shadow DOM 的平台，在首次 blur 时注入
+ */
+function ensureBlurStylesInShadowRoot(root) {
+  if (!(root instanceof ShadowRoot)) return;
+  if (_shadowRootsInjected.has(root)) return;
+  _shadowRootsInjected.add(root);
+  root.appendChild(_createBlurStyleEl());
 }
 
 // ============================================================
@@ -127,14 +151,55 @@ function getToxicDims(pred, settings = {}) {
  * @param {WeakSet} approvedSet 已批准集合
  */
 function applyBlur(el, dimNames, approvedSet) {
+  // 如果元素在 Shadow DOM 内部，确保样式表也被注入到该 shadowRoot
+  const root = el.getRootNode();
+  if (root instanceof ShadowRoot) {
+    ensureBlurStylesInShadowRoot(root);
+  }
+
   el.classList.add(BLUR_CLASS);
   el.title = "检测到: " + dimNames.join("、") + "（点击查看）";
+  // 方式3: 元素自身绑 click（bubble 阶段，普通 DOM/非 Shadow DOM 平台直接生效）
   el.addEventListener("click", function handler() {
-    el.classList.remove(BLUR_CLASS);
-    el.title = "";
-    el.setAttribute("data-filter-approved", "1");
-    approvedSet.add(el);
+    _revealBlur(el, approvedSet);
     el.removeEventListener("click", handler);
+  });
+}
+
+/**
+ * 模糊恢复核心逻辑（提取为函数，被三种方式调用）
+ */
+function _revealBlur(el, approvedSet) {
+  if (!el || !el.classList.contains(BLUR_CLASS)) return;
+  el.classList.remove(BLUR_CLASS);
+  el.title = "";
+  el.setAttribute("data-filter-approved", "1");
+  approvedSet.add(el);
+}
+
+function initBlurRemoval(approvedSet) {
+  // 方式1: document 级别的 pointerdown（capture 阶段）
+  // pointerdown 是 composed 事件，自动穿透 Shadow DOM
+  // capture 阶段在事件下行时触发，不会被任何目标的 stopPropagation 拦截
+  document.addEventListener("pointerdown", (e) => {
+    const path = e.composedPath ? e.composedPath() : [e.target];
+    for (const el of path) {
+      if (el instanceof HTMLElement && el.classList.contains(BLUR_CLASS)) {
+        _revealBlur(el, approvedSet);
+        break;
+      }
+    }
+  }, true); // capture phase
+
+  // 方式2: document 级别的 click（bubble 阶段，普通 DOM 兼容）
+  document.addEventListener("click", (e) => {
+    const path = e.composedPath ? e.composedPath() : [e.target];
+    for (const el of path) {
+      if (el instanceof HTMLElement && el.classList.contains(BLUR_CLASS)) {
+        _revealBlur(el, approvedSet);
+        break;
+      }
+    }
   });
 }
 
