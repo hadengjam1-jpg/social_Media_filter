@@ -1,5 +1,6 @@
 import os
 import json
+import datetime
 import numpy as np
 import pandas as pd
 import torch
@@ -36,6 +37,24 @@ MAX_LEN = 128
 BATCH_SIZE = 32
 EPOCHS = 5
 LR = 2e-5
+
+
+# ============================================================
+# 加权 BCE —— 正负样本不平衡处理
+# ============================================================
+
+def compute_pos_weight(df):
+    """按各维度正负例比例计算 pos_weight，缓解类别失衡"""
+    pos_weight = []
+    for col in LABEL_COLS:
+        pos = int(df[col].sum())
+        neg = len(df) - pos
+        # pos_weight = neg / pos，让 loss 对正例更敏感
+        weight = neg / max(pos, 1)
+        pos_weight.append(weight)
+        print(f"  {col}: pos={pos}, neg={neg}, weight={weight:.2f}")
+    print(f"  pos_weight = {[round(w, 2) for w in pos_weight]}")
+    return torch.tensor(pos_weight, dtype=torch.float)
 
 
 # ============================================================
@@ -87,13 +106,22 @@ def data_collator(features):
 # ============================================================
 
 class MaskedBCELossTrainer(Trainer):
+    def __init__(self, pos_weight=None, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.pos_weight = pos_weight
+
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         labels = inputs.pop("labels")
         mask = inputs.pop("mask")
         outputs = model(**inputs)
         logits = outputs.logits
 
-        loss = F.binary_cross_entropy_with_logits(logits, labels, reduction="none")
+        if self.pos_weight is not None:
+            pw = self.pos_weight.to(logits.device)
+        else:
+            pw = None
+
+        loss = F.binary_cross_entropy_with_logits(logits, labels, pos_weight=pw, reduction="none")
         loss = loss * mask
         valid = mask.sum()
         loss = loss.sum() / (valid + 1e-8)
@@ -202,13 +230,18 @@ def train():
         metric_for_best_model="macro_f1",
         greater_is_better=True,
         save_total_limit=2,
-        fp16=True,
+        fp16=False,   # 部分 GPU fp16 反而更慢，关掉
         dataloader_num_workers=0,
         remove_unused_columns=False,
         report_to="none",
     )
 
+    # 计算加权 BCE 权重
+    print("\n各维度正负例分布 + 权重:")
+    pw = compute_pos_weight(train_df)
+
     trainer = MaskedBCELossTrainer(
+        pos_weight=pw,
         model=model,
         args=args,
         train_dataset=train_dataset,
@@ -225,22 +258,80 @@ def train():
     trainer.save_model(final_dir)
     tokenizer.save_pretrained(final_dir)
 
-    # 保存标签配置
-    with open(os.path.join(final_dir, "label_config.json"), "w") as f:
-        json.dump({"labels": LABEL_COLS, "model_path": MODEL_PATH}, f, ensure_ascii=False, indent=2)
+    # 保存标签配置（含最佳阈值）
+    label_config = {"labels": LABEL_COLS, "model_path": MODEL_PATH}
 
-    # 打印最终评估
-    eval_result = trainer.evaluate()
-    print(f"最终评估: {json.dumps(eval_result, indent=2)}")
-
-    # 详细分类报告
+    # 阈值扫描：对每个维度遍历 0.10~0.90 找最佳 F1
+    print("\n========== 阈值扫描（寻找各维度最佳 F1）==========")
     preds = trainer.predict(eval_dataset)
     y_true = (preds.label_ids > 0.5).astype(int)
-    y_pred = (torch.sigmoid(torch.tensor(preds.predictions)).numpy() > 0.5).astype(int)
-    print("\n========== 分类报告 ==========")
+    y_prob = torch.sigmoid(torch.tensor(preds.predictions)).numpy()
+
+    best_thresholds = {}
     for i, name in enumerate(LABEL_COLS):
-        print(f"\n--- {name} ---")
-        print(classification_report(y_true[:, i], y_pred[:, i], target_names=["正常", "有害"], zero_division=0))
+        best_f1 = 0
+        best_th = 0.5
+        for th in np.arange(0.10, 0.95, 0.05):
+            y_pred = (y_prob[:, i] > th).astype(int)
+            _, _, f1, _ = precision_recall_fscore_support(
+                y_true[:, i], y_pred, average="binary", zero_division=0
+            )
+            if f1 > best_f1:
+                best_f1 = f1
+                best_th = round(th, 2)
+        best_thresholds[name] = best_th
+        print(f"  {name}: best_threshold={best_th:.2f}, best_f1={best_f1:.4f}")
+
+    label_config["thresholds"] = best_thresholds
+    with open(os.path.join(final_dir, "label_config.json"), "w") as f:
+        json.dump(label_config, f, ensure_ascii=False, indent=2)
+    print(f"  已保存到 {final_dir}/label_config.json")
+
+    # 用最佳阈值重新评估 + 汇总结果
+    print(f"\n========== 分类报告（最佳阈值）==========")
+    results_summary = {
+        "timestamp": datetime.now().isoformat(),
+        "epochs": EPOCHS,
+        "batch_size": BATCH_SIZE,
+        "max_len": MAX_LEN,
+        "lr": LR,
+        "fp16": False,
+        "train_samples": len(train_df),
+        "eval_samples": len(eval_df),
+        "thresholds": best_thresholds,
+        "dimensions": {},
+    }
+    for i, name in enumerate(LABEL_COLS):
+        th = best_thresholds[name]
+        y_pred = (y_prob[:, i] > th).astype(int)
+        prec, rec, f1, _ = precision_recall_fscore_support(
+            y_true[:, i], y_pred, average="binary", zero_division=0
+        )
+        acc = accuracy_score(y_true[:, i], y_pred)
+        results_summary["dimensions"][name] = {
+            "threshold": th, "precision": round(prec, 4),
+            "recall": round(rec, 4), "f1": round(f1, 4), "accuracy": round(acc, 4),
+        }
+        print(f"\n--- {name} (threshold={th:.2f}) ---")
+        print(classification_report(y_true[:, i], y_pred, target_names=["正常", "有害"], zero_division=0))
+
+    # macro avg
+    f1s = [results_summary["dimensions"][n]["f1"] for n in LABEL_COLS]
+    results_summary["macro_f1"] = round(float(np.mean(f1s)), 4)
+    print(f"\n  macro_f1 = {results_summary['macro_f1']:.4f}")
+
+    # 保存到 timestamped 文件
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    result_path = os.path.join(OUTPUT_DIR, f"train_result_{timestamp}.json")
+    with open(result_path, "w", encoding="utf-8") as f:
+        json.dump(results_summary, f, ensure_ascii=False, indent=2)
+    print(f"\n✅ 训练结果已保存: {result_path}")
+
+    # 同时也更新 latest 文件方便程序读取
+    latest_path = os.path.join(OUTPUT_DIR, "train_result_latest.json")
+    with open(latest_path, "w", encoding="utf-8") as f:
+        json.dump(results_summary, f, ensure_ascii=False, indent=2)
+    print(f"✅ 最新结果已覆盖: {latest_path}")
 
 if __name__ == "__main__":
     train()
