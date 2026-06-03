@@ -1,6 +1,6 @@
 import os
 import json
-import datetime
+from datetime import datetime
 import numpy as np
 import pandas as pd
 import torch
@@ -230,7 +230,7 @@ def train():
         metric_for_best_model="macro_f1",
         greater_is_better=True,
         save_total_limit=2,
-        fp16=False,   # 部分 GPU fp16 反而更慢，关掉
+        fp16=True,   # 部分 GPU fp16 反而更慢，关掉
         dataloader_num_workers=0,
         remove_unused_columns=False,
         report_to="none",
