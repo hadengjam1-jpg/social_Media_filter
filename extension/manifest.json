@@ -1,15 +1,74 @@
 {
   "manifest_version": 3,
   "name": "社交媒体言论过滤",
-  "version": "1.0",
-  "description": "自动检测知乎评论区有害言论并屏蔽",
-  "permissions": ["storage"],
-  "host_permissions": ["https://www.zhihu.com/*"],
-  "content_scripts": [{
-    "matches": ["https://www.zhihu.com/*"],
-    "js": ["content.js"],
-    "run_at": "document_idle"
-  }],
+  "version": "2.0",
+  "description": "自动检测知乎/微博/小红书/贴吧/B站的有害言论并模糊屏蔽",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://www.zhihu.com/*",
+    "https://weibo.com/*",
+    "https://www.weibo.com/*",
+    "https://www.xiaohongshu.com/*",
+    "https://tieba.baidu.com/*",
+    "https://www.bilibili.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://www.zhihu.com/*"],
+      "js": [
+        "shared/platform-base.js",
+        "shared/api-client.js",
+        "shared/blur-engine.js",
+        "platforms/zhihu.js",
+        "main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://weibo.com/*", "https://www.weibo.com/*"],
+      "js": [
+        "shared/platform-base.js",
+        "shared/api-client.js",
+        "shared/blur-engine.js",
+        "platforms/weibo.js",
+        "main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://tieba.baidu.com/*"],
+      "js": [
+        "shared/platform-base.js",
+        "shared/api-client.js",
+        "shared/blur-engine.js",
+        "platforms/tieba.js",
+        "main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.xiaohongshu.com/*"],
+      "js": [
+        "shared/platform-base.js",
+        "shared/api-client.js",
+        "shared/blur-engine.js",
+        "platforms/xiaohongshu.js",
+        "main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.bilibili.com/*"],
+      "js": [
+        "shared/platform-base.js",
+        "shared/api-client.js",
+        "shared/blur-engine.js",
+        "platforms/bilibili.js",
+        "main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "言论过滤"
