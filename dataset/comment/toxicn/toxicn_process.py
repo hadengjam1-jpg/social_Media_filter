@@ -23,9 +23,6 @@ def clean_text(text: Optional[str]) -> str:
     text = re.sub(r'\s+', ' ', text).strip()
     return text
 
-def filter_length(text: str, min_len: int = 3) -> bool:
-    return len(text) >= min_len
-
 LABELS = ["label_attack", "label_region", "label_race", "label_gender", "label_sarcasm"]
 MASKS = ["mask_attack", "mask_region", "mask_race", "mask_gender", "mask_sarcasm"]
 
@@ -98,7 +95,7 @@ def process_toxicn(data_dir: str = "dataset/comment/toxicn") -> pd.DataFrame:
         for item in data:
             mapped = map_toxicn_json(item)
             text = clean_text(mapped["text"])
-            if not text or not filter_length(text):
+            if not text:
                 continue
             rows.append(pd.DataFrame([{"text": text, **dict(zip(LABELS, [mapped[l] for l in LABELS]))}]))
 
@@ -110,8 +107,6 @@ def process_toxicn(data_dir: str = "dataset/comment/toxicn") -> pd.DataFrame:
     print(f"[合并] {len(result)} 条")
     result = result.drop_duplicates(subset="text")
     print(f"[去重] {len(result)} 条")
-    result = result[result["text"].apply(filter_length)]
-    print(f"[长度过滤] {len(result)} 条")
 
     # 添加 mask 列
     for m in MASKS:

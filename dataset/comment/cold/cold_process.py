@@ -40,11 +40,6 @@ def clean_text(text: Optional[str]) -> str:
     return text
 
 
-def filter_length(text: str, min_len: int = 3) -> bool:
-    """长度过滤：>= min_len 保留"""
-    return len(text) >= min_len
-
-
 # ============================================================
 # 标签映射
 # ============================================================
@@ -151,9 +146,8 @@ def process_cold(data_dir: str = "dataset/comment/cold") -> dict[str, pd.DataFra
         print(f"{len(df)} 条")
 
         df = df.drop_duplicates(subset="text")
-        df = df[df["text"].apply(filter_length)]
 
-        print(f"  去重+过滤后: {len(df)} 条")
+        print(f"  去重后: {len(df)} 条")
         results[split_name] = df
 
     print(f"\n标签分布:")

@@ -23,6 +23,9 @@ outputs/
 # 图片/素材
 social_media_photo/
 
+# 用户反馈数据（本地收集，不上传）
+feedback/
+
 # Python 常见忽略项
 __pycache__/
 *.pyc
